@@ -116,3 +116,17 @@ def test_install_refuses_second_version_of_same_id(package, tmp_path):
     (package / "agent-skill.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(VaultError, match="Only one installed version"):
         install(package, vault)
+
+
+def test_init_refuses_symlinked_vault_directory(tmp_path):
+    import os
+    import pytest
+    if os.name == "nt":
+        pytest.skip("Symlink creation may require elevated Windows privileges")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    (vault / "packages").symlink_to(outside, target_is_directory=True)
+    with pytest.raises(VaultError, match="symbolic link"):
+        init_vault(vault)
