@@ -9,6 +9,7 @@
 - `agent-vault verify [PACKAGE_ID] [--vault PATH]`
 - `agent-vault export PACKAGE_ID --out PATH [--vault PATH]`
 - `agent-vault uninstall PACKAGE_ID [--vault PATH]`
+- `agent-vault resolve PACKAGE_DIR...` — deterministic local-only dependency ordering; all packages must be supplied.
 - `agent-vault lock [--vault PATH]`
 - `agent-vault check-lock [--vault PATH]`
 
