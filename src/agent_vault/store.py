@@ -155,19 +155,51 @@ def list_installed(root: Path):
     return inventory(root)["packages"]
 
 def verify(root: Path, package_id: str | None = None):
+    records = list_installed(root)
+    packages_root = root / "packages"
+    if packages_root.is_symlink():
+        raise VaultError("Packages directory must not be a symbolic link")
+    actual_records = set()
+    if packages_root.exists():
+        for package_dir in packages_root.iterdir():
+            if package_dir.is_symlink() or not package_dir.is_dir():
+                raise VaultError("Unsafe entry in packages directory")
+            for version_dir in package_dir.iterdir():
+                if version_dir.is_symlink() or not version_dir.is_dir():
+                    raise VaultError("Unsafe entry in installed package directory")
+                actual_records.add((package_dir.name, version_dir.name))
+    expected_records = {(item["id"], item["version"]) for item in records}
+    if actual_records != expected_records:
+        raise VaultError("Installed package directories do not match vault inventory")
+
     checked = []
-    for item in list_installed(root):
+    for item in records:
         if package_id and item["id"] != package_id:
             continue
-        folder = root / "packages" / item["id"] / item["version"]
-        manifest = load_manifest(folder / "agent-skill.json")
+        folder = packages_root / item["id"] / item["version"]
+        manifest_path = folder / "agent-skill.json"
+        if manifest_path.is_symlink() or not manifest_path.is_file():
+            raise VaultError("Installed manifest is missing or unsafe")
+        manifest = load_manifest(manifest_path)
+        if manifest["id"] != item["id"] or manifest["version"] != item["version"]:
+            raise VaultError("Installed manifest identity differs from inventory")
+        actual = {
+            p.relative_to(folder).as_posix()
+            for p in folder.rglob("*")
+            if p.is_file() and p.name != "agent-skill.json"
+        }
+        if actual != set(manifest["files"]):
+            raise VaultError("Installed package payload differs from its manifest: " + item["id"])
+        for entry in folder.rglob("*"):
+            if entry.is_symlink() or (not entry.is_file() and not entry.is_dir()):
+                raise VaultError("Unsafe filesystem entry in installed package: " + item["id"])
         for name, digest in manifest["files"].items():
-            payload_path = folder.joinpath(*name.split("/"))
+            payload_path = folder.joinpath(*safe_relpath(name).split("/"))
             if payload_path.is_symlink() or not payload_path.is_file():
                 raise VaultError("Unsafe installed payload: " + item["id"] + ":" + name)
             if sha256_file(payload_path) != digest:
                 raise VaultError(f"Integrity failure: {item['id']}:{name}")
-        if sha256_file(folder / "agent-skill.json") != item["manifest_sha256"]:
+        if sha256_file(manifest_path) != item["manifest_sha256"]:
             raise VaultError(f"Manifest changed: {item['id']}")
         checked.append(item["id"])
     if package_id and not checked:
@@ -179,19 +211,30 @@ def uninstall(root: Path, package_id: str):
     matches = [x for x in data["packages"] if x["id"] == package_id]
     if not matches:
         raise VaultError(f"Package not installed: {package_id}")
+    verify(root)
     for item in data["packages"]:
         if item["id"] == package_id:
             continue
-        manifest = load_manifest(root / "packages" / item["id"] / item["version"] / "agent-skill.json")
+        manifest_path = root / "packages" / item["id"] / item["version"] / "agent-skill.json"
+        manifest = load_manifest(manifest_path)
         if any(dep["id"] == package_id for dep in manifest["dependencies"]):
             raise VaultError(f"Cannot uninstall; required by {item['id']}")
-    for item in matches:
-        shutil.rmtree(root / "packages" / package_id / item["version"])
-    parent = root / "packages" / package_id
-    if parent.exists() and not any(parent.iterdir()):
-        parent.rmdir()
-    data["packages"] = [x for x in data["packages"] if x["id"] != package_id]
-    _atomic_json(root / "vault.json", data)
+
+    package_root = root / "packages" / package_id
+    quarantine = Path(tempfile.mkdtemp(prefix="uninstall-", dir=root / "staging")) / package_id
+    quarantine.parent.mkdir(parents=True, exist_ok=True)
+    os.replace(package_root, quarantine)
+    updated = {
+        "format_version": 1,
+        "packages": [x for x in data["packages"] if x["id"] != package_id],
+    }
+    try:
+        _atomic_json(root / "vault.json", updated)
+    except Exception:
+        os.replace(quarantine, package_root)
+        shutil.rmtree(quarantine.parent, ignore_errors=True)
+        raise
+    shutil.rmtree(quarantine.parent, ignore_errors=True)
 
 def export_package(root: Path, package_id: str, output: Path):
     matches = [x for x in list_installed(root) if x["id"] == package_id]
