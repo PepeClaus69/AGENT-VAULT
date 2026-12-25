@@ -75,7 +75,7 @@ The `files` map contains SHA-256 hashes for every payload file except the manife
 - No network registry, URL fetching, provider contact, telemetry, or secret access.
 - No automatic permission grants. Capability declarations are informational.
 - No claim that hashes establish identity, authorship, trust, or safety.
-- Dependency resolution is local-only; no remote package discovery.
+- Dependency resolution is local-only and requires the complete package set to be supplied; version constraints in v1 are exact versions only. No remote package discovery.
 
 ## Commands
 
@@ -89,6 +89,7 @@ The `files` map contains SHA-256 hashes for every payload file except the manife
 | `verify [package-id]` | Recheck installed payload and manifest integrity |
 | `export <package-id> --out <path>` | Export one installed version |
 | `uninstall <package-id>` | Remove a package unless another installed package depends on it |
+| `resolve DIR...` | Resolve dependencies from an explicit local package set only |
 | `lock` / `check-lock` | Write/check deterministic inventory lock |
 
 ## Security
