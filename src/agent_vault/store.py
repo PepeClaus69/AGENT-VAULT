@@ -58,7 +58,10 @@ def inspect_package(source: Path, vault: Path):
             if not entry.is_file() and not entry.is_dir():
                 raise VaultError("Special filesystem entries are not allowed in packages")
             if entry.is_file():
-                if entry.stat().st_size > MAX_MEMBER:
+                metadata = entry.stat()
+                if getattr(metadata, "st_nlink", 1) > 1:
+                    raise VaultError("Hard-linked package files are not allowed")
+                if metadata.st_size > MAX_MEMBER:
                     raise VaultError("Package member exceeds the size limit")
                 total_size += entry.stat().st_size
                 if total_size > MAX_TOTAL:
@@ -213,6 +216,8 @@ def verify(root: Path, package_id: str | None = None):
         for entry in folder.rglob("*"):
             if entry.is_symlink() or (not entry.is_file() and not entry.is_dir()):
                 raise VaultError("Unsafe filesystem entry in installed package: " + item["id"])
+            if entry.is_file() and getattr(entry.stat(), "st_nlink", 1) > 1:
+                raise VaultError("Hard-linked installed package file: " + item["id"])
         for name, digest in manifest["files"].items():
             payload_path = folder.joinpath(*safe_relpath(name).split("/"))
             if payload_path.is_symlink() or not payload_path.is_file():
