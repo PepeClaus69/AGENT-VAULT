@@ -7,7 +7,7 @@
 - Strict SemVer validation and portable package IDs and paths.
 - SHA-256 verification for every declared payload file.
 - Exact payload-to-manifest reconciliation; unlisted files and missing files fail closed.
-- Package size, file-count, and manifest-size bounds.
+- Package size, file-count, manifest-size, path-length, and path-depth bounds.
 
 ### Archive and filesystem security
 - ZIP staging with traversal, absolute-path, symlink, special-file, duplicate-path, case-collision, and file/directory-collision rejection.
@@ -23,6 +23,6 @@
 - Export verifies installed content before copying.
 
 ### Verification
-- 48-test suite covering manifests, archives, path safety, tampering, dependency resolution, lockfiles, CLI behavior, and non-execution.
+- 50-test suite covering manifests, archives, path safety, tampering, dependency resolution, lockfiles, CLI behavior, and non-execution.
 - Ubuntu and Windows CI matrix across Python 3.10–3.13.
 - Ruff lint checks, wheel and source builds, and clean virtual-environment installation/CLI smoke tests for both distributions.
