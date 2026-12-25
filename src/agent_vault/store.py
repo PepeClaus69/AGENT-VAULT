@@ -122,6 +122,7 @@ def install(source: Path, root: Path):
     root = init_vault(root)
     manifest, directory, temporary = inspect_package(source, root)
     try:
+        source_manifest_digest = sha256_file(directory / "agent-skill.json")
         verify(root)
         installed = list_installed(root)
         if any(item["id"] == manifest["id"] for item in installed):
@@ -140,6 +141,9 @@ def install(source: Path, root: Path):
         stage = stage_parent / "payload"
         try:
             shutil.copytree(directory, stage)
+            staged_manifest = load_manifest(stage / "agent-skill.json")
+            if staged_manifest != manifest or sha256_file(stage / "agent-skill.json") != source_manifest_digest:
+                raise VaultError("Package manifest changed while being staged")
             for name, digest in manifest["files"].items():
                 if sha256_file(stage.joinpath(*name.split("/"))) != digest:
                     raise VaultError(f"Copy verification failed: {name}")
