@@ -52,3 +52,15 @@ def test_zip_file_directory_collision_rejected(tmp_path):
     staging.mkdir()
     with pytest.raises(VaultError, match="path collision"):
         package_directory(archive, staging)
+
+
+def test_oversized_compressed_archive_rejected_before_parsing(tmp_path):
+    from agent_vault.archive import MAX_ARCHIVE_SIZE
+    archive = tmp_path / "oversized.zip"
+    with archive.open("wb") as stream:
+        stream.seek(MAX_ARCHIVE_SIZE)
+        stream.write(b"x")
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    with pytest.raises(VaultError, match="Compressed archive exceeds"):
+        package_directory(archive, staging)
