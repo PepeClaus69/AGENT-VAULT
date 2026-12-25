@@ -39,7 +39,15 @@ def inspect_package(source: Path, vault: Path):
     else:
         directory = source.resolve()
     try:
-        manifest = load_manifest(directory / "agent-skill.json")
+        manifest_path = directory / "agent-skill.json"
+        if manifest_path.is_symlink() or not manifest_path.is_file():
+            raise VaultError("Manifest must be a regular file, not a link")
+        for entry in directory.rglob("*"):
+            if entry.is_symlink():
+                raise VaultError("Symbolic links are not allowed in packages")
+            if not entry.is_file() and not entry.is_dir():
+                raise VaultError("Special filesystem entries are not allowed in packages")
+        manifest = load_manifest(manifest_path)
         if not (directory / "SKILL.md").is_file():
             raise VaultError("SKILL.md is missing")
         actual = {
@@ -123,7 +131,10 @@ def verify(root: Path, package_id: str | None = None):
         folder = root / "packages" / item["id"] / item["version"]
         manifest = load_manifest(folder / "agent-skill.json")
         for name, digest in manifest["files"].items():
-            if sha256_file(folder.joinpath(*name.split("/"))) != digest:
+            payload_path = folder.joinpath(*name.split("/"))
+            if payload_path.is_symlink() or not payload_path.is_file():
+                raise VaultError("Unsafe installed payload: " + item["id"] + ":" + name)
+            if sha256_file(payload_path) != digest:
                 raise VaultError(f"Integrity failure: {item['id']}:{name}")
         if sha256_file(folder / "agent-skill.json") != item["manifest_sha256"]:
             raise VaultError(f"Manifest changed: {item['id']}")
