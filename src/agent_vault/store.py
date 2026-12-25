@@ -256,6 +256,7 @@ def export_package(root: Path, package_id: str, output: Path):
     matches = [x for x in list_installed(root) if x["id"] == package_id]
     if len(matches) != 1:
         raise VaultError("Export requires exactly one installed version of the package")
+    verify(root, package_id)
     source = root / "packages" / package_id / matches[0]["version"]
     if output.exists():
         raise VaultError("Export destination already exists")
