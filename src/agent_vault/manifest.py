@@ -39,8 +39,12 @@ def safe_relpath(value: str) -> str:
 
 def load_manifest(path: Path) -> dict:
     try:
+        if path.is_symlink() or not path.is_file():
+            raise VaultError("Manifest must be a regular file")
+        if path.stat().st_size > 1024 * 1024:
+            raise VaultError("Manifest exceeds the 1 MiB size limit")
         raw = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_pairs)
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeError, json.JSONDecodeError, RecursionError) as exc:
         raise VaultError(f"Cannot read manifest: {exc}") from exc
     if not isinstance(raw, dict):
         raise VaultError("Manifest must be a JSON object")
@@ -66,9 +70,30 @@ def load_manifest(path: Path) -> dict:
             raise VaultError(f"{key} must be an object")
     if not isinstance(raw["capabilities"], list) or not all(isinstance(x, str) and x in CAPABILITIES for x in raw["capabilities"]):
         raise VaultError("capabilities contains an unsupported value")
+    if len(set(raw["capabilities"])) != len(raw["capabilities"]):
+        raise VaultError("capabilities must not contain duplicates")
     for key in ("dependencies", "conflicts"):
-        if not isinstance(raw[key], list) or not all(isinstance(x, dict) and isinstance(x.get("id"), str) for x in raw[key]):
-            raise VaultError(f"{key} must be a list of objects with package id")
+        if not isinstance(raw[key], list):
+            raise VaultError(f"{key} must be a list")
+        seen_ids = set()
+        for item in raw[key]:
+            if not isinstance(item, dict) or set(item) - {"id", "version"} or "id" not in item:
+                raise VaultError(f"Each {key} entry must contain only id and optional version")
+            ident = item["id"]
+            version = item.get("version", "*")
+            if not isinstance(ident, str) or not ID_RE.fullmatch(ident):
+                raise VaultError(f"Invalid package id in {key}")
+            if ident == raw["id"]:
+                raise VaultError(f"Package cannot declare itself in {key}")
+            if ident in seen_ids:
+                raise VaultError(f"Duplicate package id in {key}: {ident}")
+            seen_ids.add(ident)
+            if not isinstance(version, str) or (version != "*" and not SEMVER_RE.fullmatch(version)):
+                raise VaultError(f"Invalid version constraint in {key}: {ident}")
+    if not isinstance(raw["provenance"].get("origin"), str) or not raw["provenance"]["origin"].strip():
+        raise VaultError("provenance.origin must be non-empty text")
+    if len(raw["files"]) > 500:
+        raise VaultError("Manifest declares too many payload files")
     if not isinstance(raw["files"], dict) or "SKILL.md" not in raw["files"]:
         raise VaultError("files must include SKILL.md")
     clean = {}
