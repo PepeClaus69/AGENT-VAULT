@@ -130,3 +130,14 @@ def test_init_refuses_symlinked_vault_directory(tmp_path):
     (vault / "packages").symlink_to(outside, target_is_directory=True)
     with pytest.raises(VaultError, match="symbolic link"):
         init_vault(vault)
+
+
+def test_inspect_rejects_hardlinked_payload_files(package, tmp_path):
+    import os
+    try:
+        os.link(package / "SKILL.md", package / "hardlink.md")
+    except (OSError, NotImplementedError):
+        pytest.skip("Hard links are unavailable on this filesystem")
+    with pytest.raises(VaultError, match="Hard-linked"):
+        from agent_vault.store import inspect_package
+        inspect_package(package, tmp_path)
