@@ -21,4 +21,4 @@ The vault protects local files from malformed package metadata and hostile archi
 
 ## Limitations
 
-Filesystem race conditions and concurrent writers to the same vault remain outside the v0.1.0 guarantee. Use a user-controlled, non-shared vault and do not run with elevated privileges on attacker-controlled directories. Installation is designed for a user-controlled local vault; do not run it with elevated privileges on attacker-controlled shared directories. Hashes do not authenticate publishers. Prompt-injection detection is not claimed; instructions are inert content here.
+Filesystem race conditions and concurrent writers to the same vault remain outside the v0.1.0 guarantee. Use a user-controlled, non-shared vault and do not run with elevated privileges on attacker-controlled directories. Hashes do not authenticate publishers. Prompt-injection detection is not claimed; instructions are inert content here.
