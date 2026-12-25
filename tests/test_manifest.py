@@ -36,3 +36,20 @@ def test_nonportable_or_unsafe_paths_rejected(package, path):
     from agent_vault.manifest import safe_relpath
     with pytest.raises(VaultError):
         safe_relpath(path)
+
+
+def test_invalid_dependency_constraint_rejected(package):
+    p = package / "agent-skill.json"
+    data = json.loads(p.read_text(encoding="utf-8"))
+    data["dependencies"] = [{"id": "other-skill", "version": ">=1.0.0"}]
+    p.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(VaultError, match="version constraint"):
+        load_manifest(p)
+
+def test_self_dependency_rejected(package):
+    p = package / "agent-skill.json"
+    data = json.loads(p.read_text(encoding="utf-8"))
+    data["dependencies"] = [{"id": "sample-skill"}]
+    p.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(VaultError, match="cannot declare itself"):
+        load_manifest(p)
