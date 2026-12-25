@@ -6,6 +6,8 @@ import zipfile
 from pathlib import Path
 from . import __version__
 from .errors import VaultError
+from .manifest import load_manifest
+from .resolver import resolve
 from .store import (
     export_package, init_vault, install, inspect_package, inventory,
     list_installed, uninstall, verify,
@@ -36,6 +38,8 @@ def parser():
     q.add_argument("package_id")
     q.add_argument("--out", required=True, type=Path)
     q.add_argument("--vault", type=Path, default=Path.home() / ".agent-vault")
+    q = sub.add_parser("resolve", help="Resolve dependencies from supplied local package directories only")
+    q.add_argument("packages", nargs="+", type=Path)
     for name in ("lock", "check-lock"):
         q = sub.add_parser(name)
         q.add_argument("--vault", type=Path, default=Path.home() / ".agent-vault")
@@ -72,6 +76,10 @@ def main(argv=None):
             print(f"Uninstalled {args.package_id}")
         elif args.command == "export":
             print(f"Exported to {export_package(args.vault, args.package_id, args.out)}")
+        elif args.command == "resolve":
+            manifests = [load_manifest(path / "agent-skill.json") for path in args.packages]
+            ordered = resolve(manifests)
+            print(" -> ".join(item["id"] + "@" + item["version"] for item in ordered))
         elif args.command == "lock":
             root = init_vault(args.vault)
             packages = sorted(inventory(root)["packages"], key=lambda x: (x["id"], x["version"]))
