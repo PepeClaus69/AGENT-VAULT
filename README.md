@@ -45,7 +45,7 @@ agent-vault export example-skill --out ./example-skill-export
 agent-vault uninstall example-skill
 ```
 
-ZIP packages are accepted. Archives are staged locally and checked for unsafe paths, symlinks, special files, duplicate and case-colliding paths, file/directory collisions, excessive file counts, compressed size, and expanded size. Directory packages also reject symbolic links, hard-linked files, and special filesystem entries.
+ZIP packages are accepted. Archives are staged locally and checked for unsafe paths, symlinks, special files, duplicate and case-colliding paths, file/directory collisions, excessive file counts, compressed size, expanded size, path length and nesting depth. Directory packages also reject symbolic links, hard-linked files, and special filesystem entries.
 
 ## Manifest example
 
