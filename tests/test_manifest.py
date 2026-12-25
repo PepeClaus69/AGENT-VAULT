@@ -20,3 +20,19 @@ def test_invalid_semver_rejected(package):
     p=package/"agent-skill.json"; data=json.loads(p.read_text()); data["version"]="latest"
     p.write_text(json.dumps(data),encoding="utf-8")
     with pytest.raises(VaultError,match="semantic"): load_manifest(p)
+
+
+@pytest.mark.parametrize("version", ["01.0.0", "1.00.0", "1.0.0-", "1.0.0+build.", "1.0.0-01"])
+def test_non_semver_versions_rejected(package, version):
+    p = package / "agent-skill.json"
+    data = json.loads(p.read_text(encoding="utf-8"))
+    data["version"] = version
+    p.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(VaultError, match="semantic"):
+        load_manifest(p)
+
+@pytest.mark.parametrize("path", ["../escape", "/absolute", "folder//file", "folder/./file", "C:/windows", "CON.txt", "bad?.txt", "trailing."])
+def test_nonportable_or_unsafe_paths_rejected(package, path):
+    from agent_vault.manifest import safe_relpath
+    with pytest.raises(VaultError):
+        safe_relpath(path)
