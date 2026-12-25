@@ -77,3 +77,24 @@ def test_export_refuses_tampered_install(package, tmp_path):
     with pytest.raises(VaultError, match="differs from its manifest|Integrity failure"):
         export_package(vault, "sample-skill", tmp_path / "exported")
     assert not (tmp_path / "exported").exists()
+
+
+def test_lock_round_trip(package, tmp_path):
+    from agent_vault.store import check_lock, write_lock
+    vault = tmp_path / "vault"
+    install(package, vault)
+    lock_path = write_lock(vault)
+    assert lock_path.is_file()
+    assert check_lock(vault) is True
+
+def test_lock_detects_inventory_change(package, tmp_path):
+    from agent_vault.store import check_lock, write_lock
+    vault = tmp_path / "vault"
+    install(package, vault)
+    write_lock(vault)
+    inventory_path = vault / "vault.json"
+    data = json.loads(inventory_path.read_text(encoding="utf-8"))
+    data["packages"][0]["version"] = "2.0.0"
+    inventory_path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(VaultError, match="Lock file does not match"):
+        check_lock(vault)
