@@ -202,3 +202,27 @@ def export_package(root: Path, package_id: str, output: Path):
         raise VaultError("Export destination already exists")
     shutil.copytree(source, output)
     return output
+
+
+def write_lock(root: Path):
+    root = init_vault(root)
+    packages = sorted(inventory(root)["packages"], key=lambda x: (x["id"], x["version"]))
+    path = root / "locks" / "agent-vault.lock.json"
+    _atomic_json(path, {"format_version": 1, "packages": packages})
+    return path
+
+def check_lock(root: Path):
+    path = root / "locks" / "agent-vault.lock.json"
+    if path.is_symlink() or not path.is_file():
+        raise VaultError("Lock file is missing or is not a regular file")
+    try:
+        actual = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise VaultError(f"Invalid lock file: {exc}") from exc
+    expected = {
+        "format_version": 1,
+        "packages": sorted(inventory(root)["packages"], key=lambda x: (x["id"], x["version"])),
+    }
+    if actual != expected:
+        raise VaultError("Lock file does not match installed inventory")
+    return True
