@@ -1,0 +1,121 @@
+from __future__ import annotations
+import json, os, shutil, tempfile
+from pathlib import Path
+from .archive import package_directory
+from .errors import VaultError
+from .integrity import sha256_file
+from .manifest import load_manifest, safe_relpath
+
+def _atomic_json(path: Path, data: dict):
+    path.parent.mkdir(parents=True,exist_ok=True)
+    fd,tmp=tempfile.mkstemp(prefix=".av-",dir=path.parent)
+    try:
+        with os.fdopen(fd,"w",encoding="utf-8") as stream:
+            json.dump(data,stream,indent=2,sort_keys=True); stream.write("\\n")
+        os.replace(tmp,path)
+    finally:
+        if os.path.exists(tmp): os.unlink(tmp)
+
+def init_vault(root: Path):
+    root=root.expanduser().resolve()
+    root.mkdir(parents=True,exist_ok=True)
+    for name in ("packages","staging","locks"): (root/name).mkdir(exist_ok=True)
+    inventory=root/"vault.json"
+    if not inventory.exists(): _atomic_json(inventory,{"format_version":1,"packages":[]})
+    return root
+
+def inspect_package(source: Path, vault: Path) -> tuple[dict,Path,bool]:
+    temp=None
+    if source.is_file():
+        temp=package_directory(source,vault/"staging"); directory=temp
+    else: directory=source.resolve()
+    try:
+        manifest=load_manifest(directory/"agent-skill.json")
+        skill=directory/"SKILL.md"
+        if not skill.is_file(): raise VaultError("SKILL.md is missing")
+        actual={p.relative_to(directory).as_posix() for p in directory.rglob("*") if p.is_file() and p.name!="agent-skill.json"}
+        if actual != set(manifest["files"]):
+            raise VaultError("Manifest file list does not exactly match package payload")
+        for name,expected in manifest["files"].items():
+            path=directory.joinpath(*safe_relpath(name).split("/"))
+            if not path.is_file() or path.is_symlink(): raise VaultError(f"Missing or unsafe payload file: {name}")
+            if sha256_file(path)!=expected: raise VaultError(f"SHA-256 mismatch: {name}")
+        return manifest,directory,temp is not None
+    except Exception:
+        if temp: shutil.rmtree(temp,ignore_errors=True)
+        raise
+
+def inventory(root: Path) -> dict:
+    path=root/"vault.json"
+    if not path.exists(): return {"format_version":1,"packages":[]}
+    try: data=json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc: raise VaultError(f"Invalid vault inventory: {exc}") from exc
+    if data.get("format_version")!=1 or not isinstance(data.get("packages"),list): raise VaultError("Unsupported vault inventory")
+    return data
+
+def install(source: Path, root: Path):
+    root=init_vault(root)
+    manifest,directory,temporary=inspect_package(source,root)
+    try:
+        dest=root/"packages"/manifest["id"]/manifest["version"]
+        if dest.exists(): raise VaultError("This package version is already installed")
+        dest.parent.mkdir(parents=True,exist_ok=True)
+        stage=Path(tempfile.mkdtemp(prefix="install-",dir=root/"staging"))/"payload"
+        try:
+            shutil.copytree(directory,stage)
+            for name,digest in manifest["files"].items():
+                if sha256_file(stage.joinpath(*name.split("/")))!=digest: raise VaultError(f"Copy verification failed: {name}")
+            os.replace(stage,dest)
+            data=inventory(root)
+            data["packages"]=[x for x in data["packages"] if not (x["id"]==manifest["id"] and x["version"]==manifest["version"])]
+            data["packages"].append({"id":manifest["id"],"version":manifest["version"],"manifest_sha256":sha256_file(dest/"agent-skill.json")})
+            data["packages"].sort(key=lambda x:(x["id"],x["version"]))
+            _atomic_json(root/"vault.json",data)
+        except Exception:
+            if dest.exists(): shutil.rmtree(dest,ignore_errors=True)
+            raise
+        finally:
+            shutil.rmtree(stage.parent,ignore_errors=True)
+        return manifest
+    finally:
+        if temporary: shutil.rmtree(directory,ignore_errors=True)
+
+def list_installed(root: Path):
+    return inventory(root)["packages"]
+
+def verify(root: Path, package_id: str|None=None):
+    checked=[]
+    for item in list_installed(root):
+        if package_id and item["id"]!=package_id: continue
+        folder=root/"packages"/item["id"]/item["version"]
+        manifest=load_manifest(folder/"agent-skill.json")
+        for name,digest in manifest["files"].items():
+            if sha256_file(folder.joinpath(*name.split("/")))!=digest: raise VaultError(f"Integrity failure: {item['id']}:{name}")
+        if sha256_file(folder/"agent-skill.json")!=item["manifest_sha256"]: raise VaultError(f"Manifest changed: {item['id']}")
+        checked.append(item["id"])
+    if package_id and not checked: raise VaultError(f"Package not installed: {package_id}")
+    return checked
+
+def uninstall(root: Path, package_id: str):
+    data=inventory(root)
+    matches=[x for x in data["packages"] if x["id"]==package_id]
+    if not matches: raise VaultError(f"Package not installed: {package_id}")
+    installed={x["id"] for x in data["packages"]}
+    for item in data["packages"]:
+        if item["id"]==package_id: continue
+        m=load_manifest(root/"packages"/item["id"]/item["version"]/"agent-skill.json")
+        if any(d["id"]==package_id for d in m["dependencies"]):
+            raise VaultError(f"Cannot uninstall; required by {item['id']}")
+    for item in matches: shutil.rmtree(root/"packages"/package_id/item["version"])
+    parent=root/"packages"/package_id
+    if parent.exists() and not any(parent.iterdir()): parent.rmdir()
+    data["packages"]=[x for x in data["packages"] if x["id"]!=package_id]
+    _atomic_json(root/"vault.json",data)
+
+def export_package(root: Path, package_id: str, output: Path):
+    matches=[x for x in list_installed(root) if x["id"]==package_id]
+    if len(matches)!=1: raise VaultError("Export requires exactly one installed version of the package")
+    source=root/"packages"/package_id/matches[0]["version"]
+    if output.exists(): raise VaultError("Export destination already exists")
+    shutil.copytree(source,output)
+    return output
