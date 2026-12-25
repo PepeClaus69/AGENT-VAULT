@@ -10,8 +10,8 @@ from .errors import VaultError
 from .manifest import load_manifest
 from .resolver import resolve
 from .store import (
-    export_package, init_vault, install, inspect_package, inventory,
-    list_installed, uninstall, verify,
+    check_lock, export_package, init_vault, install, inspect_package,
+    list_installed, uninstall, verify, write_lock,
 )
 
 def parser():
