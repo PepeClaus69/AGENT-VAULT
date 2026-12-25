@@ -23,6 +23,6 @@
 - Export verifies installed content before copying.
 
 ### Verification
-- 47-test suite covering manifests, archives, path safety, tampering, dependency resolution, lockfiles, CLI behavior, and non-execution.
+- 48-test suite covering manifests, archives, path safety, tampering, dependency resolution, lockfiles, CLI behavior, and non-execution.
 - Ubuntu and Windows CI matrix across Python 3.10–3.13.
 - Ruff lint checks, wheel and source builds, and clean virtual-environment installation/CLI smoke tests for both distributions.
