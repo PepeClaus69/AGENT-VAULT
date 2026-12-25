@@ -20,8 +20,9 @@ def _pairs(pairs):
 def safe_relpath(value: str) -> str:
     if not isinstance(value, str) or not value or "\\" in value:
         raise VaultError("Invalid package path")
+    raw_parts = value.split("/")
     p = PurePosixPath(value)
-    if p.is_absolute() or any(part in ("..", ".", "") for part in p.parts) or ":" in p.parts[0]:
+    if p.is_absolute() or any(part in ("..", ".", "") for part in raw_parts) or ":" in raw_parts[0]:
         raise VaultError(f"Unsafe package path: {value}")
     return p.as_posix()
 
