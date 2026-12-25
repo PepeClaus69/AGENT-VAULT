@@ -13,4 +13,4 @@
 - `agent-vault lock [--vault PATH]`
 - `agent-vault check-lock [--vault PATH]`
 
-All operations are local. Install stores content only and never activates it.
+All operations are local. `validate` and `inspect` do not initialize or modify the user's vault. `install` verifies dependencies and conflicts, stores content only, and never activates it. Only one version per package ID may be installed. `resolve` accepts the complete local package set and supports exact versions or `*`; it does not fetch or install dependencies.
