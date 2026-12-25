@@ -18,3 +18,37 @@ def test_zip_package_is_staged(package,tmp_path):
     staging=tmp_path/"staging"; staging.mkdir()
     result=package_directory(archive,staging)
     assert (result/"agent-skill.json").exists()
+
+
+def test_zip_case_collision_rejected(tmp_path):
+    archive = tmp_path / "case-collision.zip"
+    with zipfile.ZipFile(archive, "w") as z:
+        z.writestr("Skills/README.md", "one")
+        z.writestr("skills/readme.md", "two")
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    with pytest.raises(VaultError, match="Duplicate or case-colliding"):
+        package_directory(archive, staging)
+
+def test_zip_symlink_entry_rejected(tmp_path):
+    import stat
+    archive = tmp_path / "symlink.zip"
+    info = zipfile.ZipInfo("link")
+    info.create_system = 3
+    info.external_attr = (stat.S_IFLNK | 0o777) << 16
+    with zipfile.ZipFile(archive, "w") as z:
+        z.writestr(info, "target")
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    with pytest.raises(VaultError, match="Unsupported archive entry type"):
+        package_directory(archive, staging)
+
+def test_zip_file_directory_collision_rejected(tmp_path):
+    archive = tmp_path / "collision.zip"
+    with zipfile.ZipFile(archive, "w") as z:
+        z.writestr("entry", "file")
+        z.writestr("entry/child.txt", "child")
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    with pytest.raises(VaultError, match="path collision"):
+        package_directory(archive, staging)
