@@ -126,7 +126,7 @@ def install(source: Path, root: Path):
         verify(root)
         installed = list_installed(root)
         if any(item["id"] == manifest["id"] for item in installed):
-            raise VaultError("Package already installed; only one installed version per package id is supported")
+            raise VaultError("Package already installed; Only one installed version per package id is supported")
         package_set = [
             load_manifest(root / "packages" / item["id"] / item["version"] / "agent-skill.json")
             for item in installed
