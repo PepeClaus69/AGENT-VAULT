@@ -126,7 +126,7 @@ def install(source: Path, root: Path):
         verify(root)
         installed = list_installed(root)
         if any(item["id"] == manifest["id"] for item in installed):
-            raise VaultError("Only one installed version per package id is supported")
+            raise VaultError("Package already installed; only one installed version per package id is supported")
         package_set = [
             load_manifest(root / "packages" / item["id"] / item["version"] / "agent-skill.json")
             for item in installed
@@ -270,6 +270,7 @@ def export_package(root: Path, package_id: str, output: Path):
 
 def write_lock(root: Path):
     root = init_vault(root)
+    verify(root)
     packages = sorted(inventory(root)["packages"], key=lambda x: (x["id"], x["version"]))
     locks_dir = root / "locks"
     if locks_dir.is_symlink() or not locks_dir.is_dir():
@@ -279,6 +280,7 @@ def write_lock(root: Path):
     return path
 
 def check_lock(root: Path):
+    verify(root)
     locks_dir = root / "locks"
     if locks_dir.is_symlink() or not locks_dir.is_dir():
         raise VaultError("Lock directory is missing or unsafe")
