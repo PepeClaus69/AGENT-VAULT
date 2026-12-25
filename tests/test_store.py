@@ -36,3 +36,44 @@ def test_uninstall_refuses_required_package(package,tmp_path):
     (dependent/"agent-skill.json").write_text(json.dumps(data))
     install(dependent,vault)
     with pytest.raises(VaultError,match="required by"): uninstall(vault,"sample-skill")
+
+
+def test_inventory_rejects_path_traversal(tmp_path):
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    (vault / "vault.json").write_text(json.dumps({
+        "format_version": 1,
+        "packages": [{
+            "id": "../outside",
+            "version": "1.0.0",
+            "manifest_sha256": "0" * 64,
+        }],
+    }))
+    with pytest.raises(VaultError, match="Invalid package id"):
+        list_installed(vault)
+
+def test_inventory_rejects_duplicate_records(tmp_path):
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    record = {"id": "sample-skill", "version": "1.0.0", "manifest_sha256": "0" * 64}
+    (vault / "vault.json").write_text(json.dumps({
+        "format_version": 1,
+        "packages": [record, record],
+    }))
+    with pytest.raises(VaultError, match="Duplicate package"):
+        list_installed(vault)
+
+def test_verify_detects_unlisted_payload_file(package, tmp_path):
+    vault = tmp_path / "vault"
+    install(package, vault)
+    (vault / "packages" / "sample-skill" / "1.0.0" / "extra.txt").write_text("unexpected")
+    with pytest.raises(VaultError, match="differs from its manifest"):
+        verify(vault)
+
+def test_export_refuses_tampered_install(package, tmp_path):
+    vault = tmp_path / "vault"
+    install(package, vault)
+    (vault / "packages" / "sample-skill" / "1.0.0" / "SKILL.md").write_text("tampered")
+    with pytest.raises(VaultError, match="differs from its manifest|Integrity failure"):
+        export_package(vault, "sample-skill", tmp_path / "exported")
+    assert not (tmp_path / "exported").exists()
