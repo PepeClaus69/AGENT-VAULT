@@ -53,3 +53,13 @@ def test_self_dependency_rejected(package):
     p.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(VaultError, match="cannot declare itself"):
         load_manifest(p)
+
+
+@pytest.mark.parametrize("path", [
+    "/".join(["nested"] * 32 + ["SKILL.md"]),
+    "x" * 241,
+])
+def test_excessive_path_depth_or_length_rejected(path):
+    from agent_vault.manifest import safe_relpath
+    with pytest.raises(VaultError, match="portability limits"):
+        safe_relpath(path)
