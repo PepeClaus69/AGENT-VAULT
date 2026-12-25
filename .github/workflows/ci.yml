@@ -33,3 +33,4 @@ jobs:
       - run: ruff check --fix .
       - run: ruff check .
       - run: python -m build
+      - run: python scripts/verify_dist.py
