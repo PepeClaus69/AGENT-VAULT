@@ -92,10 +92,10 @@ def test_lock_detects_inventory_change(package, tmp_path):
     vault = tmp_path / "vault"
     install(package, vault)
     write_lock(vault)
-    inventory_path = vault / "vault.json"
-    data = json.loads(inventory_path.read_text(encoding="utf-8"))
+    lock_path = vault / "locks" / "agent-vault.lock.json"
+    data = json.loads(lock_path.read_text(encoding="utf-8"))
     data["packages"][0]["version"] = "2.0.0"
-    inventory_path.write_text(json.dumps(data), encoding="utf-8")
+    lock_path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(VaultError, match="Lock file does not match"):
         check_lock(vault)
 
