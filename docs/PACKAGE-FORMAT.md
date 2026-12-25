@@ -10,7 +10,7 @@ A package is a directory or ZIP with an UTF-8 `agent-skill.json`, required `SKIL
 - `provenance`: object describing origin and optional source/revision metadata.
 - `compatibility`: object describing supported host versions.
 - `capabilities`: closed vocabulary: read_workspace, write_workspace, network_access, shell_execution, secret_access, model_inference.
-- `dependencies`, `conflicts`: lists of objects with an `id` and optional exact `version`.
+- `dependencies`, `conflicts`: lists of objects with an `id` and optional exact `version` (v1 supports exact versions or `*`, not range expressions).
 - `files`: mapping of every payload relative path (except manifest) to lowercase SHA-256.
 
 Unknown top-level fields and duplicate JSON keys fail closed. Paths must be relative POSIX paths without traversal or backslashes. The file list must exactly match payload files. Hashes provide integrity detection only, not publisher authentication or safety guarantees.
