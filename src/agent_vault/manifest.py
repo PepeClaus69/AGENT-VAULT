@@ -92,10 +92,10 @@ def load_manifest(path: Path) -> dict:
                 raise VaultError(f"Invalid version constraint in {key}: {ident}")
     if not isinstance(raw["provenance"].get("origin"), str) or not raw["provenance"]["origin"].strip():
         raise VaultError("provenance.origin must be non-empty text")
-    if len(raw["files"]) > 500:
-        raise VaultError("Manifest declares too many payload files")
     if not isinstance(raw["files"], dict) or "SKILL.md" not in raw["files"]:
         raise VaultError("files must include SKILL.md")
+    if len(raw["files"]) > 500:
+        raise VaultError("Manifest declares too many payload files")
     clean = {}
     for name, digest in raw["files"].items():
         name = safe_relpath(name)
