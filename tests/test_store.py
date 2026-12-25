@@ -1,3 +1,4 @@
+import json
 import pytest
 from agent_vault.errors import VaultError
 from agent_vault.store import init_vault, install, list_installed, verify, export_package, uninstall
