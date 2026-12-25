@@ -2,6 +2,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 from . import __version__
@@ -52,18 +53,19 @@ def main(argv=None):
             root = init_vault(args.vault)
             print(f"Initialized vault: {root}")
         elif args.command in ("validate", "inspect"):
-            root = init_vault(args.vault)
-            manifest, directory, temporary = inspect_package(args.package, root)
-            try:
-                if args.command == "inspect":
-                    print(json.dumps(manifest, indent=2, sort_keys=True))
-                else:
-                    print(f"Valid package: {manifest['id']} {manifest['version']}")
-                print("NOTE: capabilities are descriptive only; skill content is never executed.")
-            finally:
-                if temporary:
-                    import shutil
-                    shutil.rmtree(directory, ignore_errors=True)
+            with tempfile.TemporaryDirectory(prefix="agent-vault-inspect-") as temporary_root:
+                root = init_vault(Path(temporary_root))
+                manifest, directory, temporary = inspect_package(args.package, root)
+                try:
+                    if args.command == "inspect":
+                        print(json.dumps(manifest, indent=2, sort_keys=True))
+                    else:
+                        print(f"Valid package: {manifest['id']} {manifest['version']}")
+                    print("NOTE: capabilities are descriptive only; skill content is never executed.")
+                finally:
+                    if temporary:
+                        import shutil
+                        shutil.rmtree(directory, ignore_errors=True)
         elif args.command == "install":
             manifest = install(args.package, args.vault)
             print(f"Installed {manifest['id']} {manifest['version']} (content only; not activated).")
