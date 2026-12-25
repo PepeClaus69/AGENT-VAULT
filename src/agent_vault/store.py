@@ -4,7 +4,7 @@ import os
 import shutil
 import tempfile
 from pathlib import Path
-from .archive import package_directory
+from .archive import MAX_FILES, MAX_MEMBER, MAX_TOTAL, package_directory
 from .errors import VaultError
 from .integrity import sha256_file
 from .manifest import load_manifest, safe_relpath
@@ -42,11 +42,21 @@ def inspect_package(source: Path, vault: Path):
         manifest_path = directory / "agent-skill.json"
         if manifest_path.is_symlink() or not manifest_path.is_file():
             raise VaultError("Manifest must be a regular file, not a link")
-        for entry in directory.rglob("*"):
+        entries = list(directory.rglob("*"))
+        if len(entries) > MAX_FILES:
+            raise VaultError("Package contains too many filesystem entries")
+        total_size = 0
+        for entry in entries:
             if entry.is_symlink():
                 raise VaultError("Symbolic links are not allowed in packages")
             if not entry.is_file() and not entry.is_dir():
                 raise VaultError("Special filesystem entries are not allowed in packages")
+            if entry.is_file():
+                if entry.stat().st_size > MAX_MEMBER:
+                    raise VaultError("Package member exceeds the size limit")
+                total_size += entry.stat().st_size
+                if total_size > MAX_TOTAL:
+                    raise VaultError("Package exceeds the total size limit")
         manifest = load_manifest(manifest_path)
         if not (directory / "SKILL.md").is_file():
             raise VaultError("SKILL.md is missing")
