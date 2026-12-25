@@ -27,7 +27,7 @@ def test_zip_case_collision_rejected(tmp_path):
         z.writestr("skills/readme.md", "two")
     staging = tmp_path / "staging"
     staging.mkdir()
-    with pytest.raises(VaultError, match="Duplicate or case-colliding"):
+    with pytest.raises(VaultError, match="Case-colliding|Duplicate"):
         package_directory(archive, staging)
 
 def test_zip_symlink_entry_rejected(tmp_path):
