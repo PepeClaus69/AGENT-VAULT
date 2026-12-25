@@ -45,7 +45,7 @@ agent-vault export example-skill --out ./example-skill-export
 agent-vault uninstall example-skill
 ```
 
-ZIP packages are accepted. Archives are staged locally and checked for unsafe paths, links, special files, duplicate paths, excessive file counts, and size limits.
+ZIP packages are accepted. Archives are staged locally and checked for unsafe paths, symlinks, special files, duplicate and case-colliding paths, file/directory collisions, excessive file counts, compressed size, and expanded size. Directory packages also reject symbolic links, hard-linked files, and special filesystem entries.
 
 ## Manifest example
 
@@ -75,7 +75,7 @@ The `files` map contains SHA-256 hashes for every payload file except the manife
 - No network registry, URL fetching, provider contact, telemetry, or secret access.
 - No automatic permission grants. Capability declarations are informational.
 - No claim that hashes establish identity, authorship, trust, or safety.
-- Dependency resolution is local-only and requires the complete package set to be supplied; version constraints in v1 are exact versions only. No remote package discovery.
+- Dependency resolution is local-only and requires the complete package set to be supplied; v1 supports exact dependency versions or `*`, not ranges. Installation refuses missing dependencies and conflicts. Only one installed version per package ID is supported. No remote package discovery.
 
 ## Commands
 
@@ -105,7 +105,7 @@ ruff check .
 python -m build
 ```
 
-CI runs on Ubuntu and Windows with Python 3.10–3.13. macOS is intentionally not part of the matrix.
+CI runs on Ubuntu and Windows with Python 3.10–3.13. Each matrix job runs the test suite, Ruff, wheel/sdist builds, and clean virtual-environment installation/CLI smoke tests for both distributions. macOS is intentionally not part of the matrix.
 
 ## License
 
