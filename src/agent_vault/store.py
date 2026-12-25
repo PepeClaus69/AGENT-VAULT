@@ -8,6 +8,7 @@ from .archive import MAX_FILES, MAX_MEMBER, MAX_TOTAL, package_directory
 from .errors import VaultError
 from .integrity import sha256_file
 from .manifest import ID_RE, SEMVER_RE, load_manifest, safe_relpath
+from .resolver import resolve
 
 def _atomic_json(path: Path, data: dict):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -116,6 +117,16 @@ def install(source: Path, root: Path):
     root = init_vault(root)
     manifest, directory, temporary = inspect_package(source, root)
     try:
+        verify(root)
+        installed = list_installed(root)
+        if any(item["id"] == manifest["id"] for item in installed):
+            raise VaultError("Only one installed version per package id is supported")
+        package_set = [
+            load_manifest(root / "packages" / item["id"] / item["version"] / "agent-skill.json")
+            for item in installed
+        ]
+        package_set.append(manifest)
+        resolve(package_set)
         dest = root / "packages" / manifest["id"] / manifest["version"]
         if dest.exists():
             raise VaultError("This package version is already installed")
