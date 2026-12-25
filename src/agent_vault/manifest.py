@@ -4,7 +4,7 @@ import re
 from pathlib import Path, PurePosixPath
 from .errors import VaultError
 
-ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{1,63}$")
+ID_RE = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")
 SEMVER_RE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$")
 CAPABILITIES = {"read_workspace", "write_workspace", "network_access", "shell_execution", "secret_access", "model_inference"}
 REQUIRED = {"schema_version", "id", "version", "name", "description", "license", "authors", "provenance", "compatibility", "capabilities", "dependencies", "conflicts", "files"}
@@ -21,15 +21,21 @@ def safe_relpath(value: str) -> str:
     if not isinstance(value, str) or not value or "\\" in value:
         raise VaultError("Invalid package path")
     raw_parts = value.split("/")
-    p = PurePosixPath(value)
-    if p.is_absolute() or any(part in ("..", ".", "") for part in raw_parts):
+    path = PurePosixPath(value)
+    if path.is_absolute() or any(part in ("..", ".", "") for part in raw_parts):
+        raise VaultError(f"Unsafe package path: {value}")
+    reserved = {"CON", "PRN", "AUX", "NUL"}
+    reserved |= {f"COM{i}" for i in range(1, 10)}
+    reserved |= {f"LPT{i}" for i in range(1, 10)}
     for part in raw_parts:
         stem = part.split(".", 1)[0].upper()
-        reserved = {"CON", "PRN", "AUX", "NUL"} | {f"COM{i}" for i in range(1, 10)} | {f"LPT{i}" for i in range(1, 10)}
-        if any(ord(ch) < 32 or ch in '<>:"|?*' for ch in part) or part.endswith((" ", ".")) or stem in reserved:
+        if (
+            any(ord(ch) < 32 or ch in '<>:"|?*' for ch in part)
+            or part.endswith((" ", "."))
+            or stem in reserved
+        ):
             raise VaultError(f"Path is not portable across supported platforms: {value}")
-        raise VaultError(f"Unsafe package path: {value}")
-    return p.as_posix()
+    return path.as_posix()
 
 def load_manifest(path: Path) -> dict:
     try:
