@@ -98,3 +98,21 @@ def test_lock_detects_inventory_change(package, tmp_path):
     inventory_path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(VaultError, match="Lock file does not match"):
         check_lock(vault)
+
+
+def test_install_refuses_missing_dependency(package, tmp_path):
+    data = json.loads((package / "agent-skill.json").read_text(encoding="utf-8"))
+    data["dependencies"] = [{"id": "missing-dependency", "version": "1.0.0"}]
+    (package / "agent-skill.json").write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(VaultError, match="Missing local dependency"):
+        install(package, tmp_path / "vault")
+    assert list_installed(tmp_path / "vault") == []
+
+def test_install_refuses_second_version_of_same_id(package, tmp_path):
+    vault = tmp_path / "vault"
+    install(package, vault)
+    data = json.loads((package / "agent-skill.json").read_text(encoding="utf-8"))
+    data["version"] = "2.0.0"
+    (package / "agent-skill.json").write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(VaultError, match="Only one installed version"):
+        install(package, vault)
