@@ -7,6 +7,8 @@ from .errors import VaultError
 ID_RE = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")
 SEMVER_RE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$")
 CAPABILITIES = {"read_workspace", "write_workspace", "network_access", "shell_execution", "secret_access", "model_inference"}
+MAX_PATH_DEPTH = 32
+MAX_PATH_LENGTH = 240
 REQUIRED = {"schema_version", "id", "version", "name", "description", "license", "authors", "provenance", "compatibility", "capabilities", "dependencies", "conflicts", "files"}
 
 def _pairs(pairs):
@@ -22,6 +24,8 @@ def safe_relpath(value: str) -> str:
         raise VaultError("Invalid package path")
     raw_parts = value.split("/")
     path = PurePosixPath(value)
+    if len(value) > MAX_PATH_LENGTH or len(raw_parts) > MAX_PATH_DEPTH or any(len(part) > 255 for part in raw_parts):
+        raise VaultError(f"Package path exceeds portability limits: {value}")
     if path.is_absolute() or any(part in ("..", ".", "") for part in raw_parts):
         raise VaultError(f"Unsafe package path: {value}")
     reserved = {"CON", "PRN", "AUX", "NUL"}
