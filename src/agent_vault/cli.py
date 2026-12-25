@@ -81,21 +81,9 @@ def main(argv=None):
             ordered = resolve(manifests)
             print(" -> ".join(item["id"] + "@" + item["version"] for item in ordered))
         elif args.command == "lock":
-            root = init_vault(args.vault)
-            packages = sorted(inventory(root)["packages"], key=lambda x: (x["id"], x["version"]))
-            lock = {"format_version": 1, "packages": packages}
-            path = root / "locks" / "agent-vault.lock.json"
-            path.write_text(json.dumps(lock, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-            print(f"Wrote {path}")
+            print(f"Wrote {write_lock(args.vault)}")
         elif args.command == "check-lock":
-            path = args.vault / "locks" / "agent-vault.lock.json"
-            expected = {
-                "format_version": 1,
-                "packages": sorted(list_installed(args.vault), key=lambda x: (x["id"], x["version"])),
-            }
-            actual = json.loads(path.read_text(encoding="utf-8"))
-            if actual != expected:
-                raise VaultError("Lock file does not match installed inventory")
+            check_lock(args.vault)
             print("Lock file matches installed inventory.")
         return 0
     except (VaultError, OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
