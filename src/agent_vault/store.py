@@ -7,7 +7,7 @@ from pathlib import Path
 from .archive import MAX_FILES, MAX_MEMBER, MAX_TOTAL, package_directory
 from .errors import VaultError
 from .integrity import sha256_file
-from .manifest import load_manifest, safe_relpath
+from .manifest import ID_RE, SEMVER_RE, load_manifest, safe_relpath
 
 def _atomic_json(path: Path, data: dict):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -81,14 +81,35 @@ def inspect_package(source: Path, vault: Path):
 
 def inventory(root: Path) -> dict:
     path = root / "vault.json"
+    if path.is_symlink():
+        raise VaultError("Vault inventory must not be a symbolic link")
     if not path.exists():
         return {"format_version": 1, "packages": []}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise VaultError(f"Invalid vault inventory: {exc}") from exc
-    if not isinstance(data, dict) or data.get("format_version") != 1 or not isinstance(data.get("packages"), list):
-        raise VaultError("Unsupported vault inventory")
+    if not isinstance(data, dict) or set(data) != {"format_version", "packages"}:
+        raise VaultError("Unsupported vault inventory structure")
+    if type(data["format_version"]) is not int or data["format_version"] != 1:
+        raise VaultError("Unsupported vault inventory version")
+    if not isinstance(data["packages"], list):
+        raise VaultError("Vault packages must be a list")
+    seen = set()
+    for item in data["packages"]:
+        if not isinstance(item, dict) or set(item) != {"id", "version", "manifest_sha256"}:
+            raise VaultError("Invalid vault package record")
+        ident, version, digest = item["id"], item["version"], item["manifest_sha256"]
+        if not isinstance(ident, str) or not ID_RE.fullmatch(ident):
+            raise VaultError("Invalid package id in vault inventory")
+        if not isinstance(version, str) or not SEMVER_RE.fullmatch(version):
+            raise VaultError("Invalid package version in vault inventory")
+        if not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
+            raise VaultError("Invalid manifest digest in vault inventory")
+        key = (ident, version)
+        if key in seen:
+            raise VaultError("Duplicate package record in vault inventory")
+        seen.add(key)
     return data
 
 def install(source: Path, root: Path):
