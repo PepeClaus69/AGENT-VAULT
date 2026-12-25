@@ -19,7 +19,8 @@ def package_directory(source: Path, staging_parent: Path) -> Path:
         raise VaultError("Package must be a directory or ZIP archive")
     target = Path(tempfile.mkdtemp(prefix="av-stage-", dir=staging_parent))
     total = 0
-    seen = set()\n    files_seen = set()
+    seen = set()
+    files_seen = set()
     try:
         with zipfile.ZipFile(source) as archive:
             entries = archive.infolist()
