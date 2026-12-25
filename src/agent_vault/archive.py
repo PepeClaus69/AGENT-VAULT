@@ -12,6 +12,7 @@ from .manifest import safe_relpath
 MAX_FILES = 500
 MAX_MEMBER = 5 * 1024 * 1024
 MAX_TOTAL = 25 * 1024 * 1024
+MAX_ARCHIVE_SIZE = MAX_TOTAL + 4 * 1024 * 1024
 CHUNK_SIZE = 64 * 1024
 
 
@@ -19,7 +20,11 @@ def package_directory(source: Path, staging_parent: Path) -> Path:
     source = source.resolve()
     if source.is_dir():
         return source
-    if not source.is_file() or not zipfile.is_zipfile(source):
+    if not source.is_file():
+        raise VaultError("Package must be a directory or ZIP archive")
+    if source.stat().st_size > MAX_ARCHIVE_SIZE:
+        raise VaultError("Compressed archive exceeds the size limit")
+    if not zipfile.is_zipfile(source):
         raise VaultError("Package must be a directory or ZIP archive")
 
     target = Path(tempfile.mkdtemp(prefix="av-stage-", dir=staging_parent))
