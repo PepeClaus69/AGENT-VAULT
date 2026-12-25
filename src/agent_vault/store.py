@@ -26,7 +26,12 @@ def init_vault(root: Path):
     root = root.expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True)
     for name in ("packages", "staging", "locks"):
-        (root / name).mkdir(exist_ok=True)
+        directory = root / name
+        if directory.is_symlink():
+            raise VaultError(f"Vault {name} directory must not be a symbolic link")
+        directory.mkdir(exist_ok=True)
+        if not directory.is_dir():
+            raise VaultError(f"Vault {name} path is not a directory")
     inventory_path = root / "vault.json"
     if not inventory_path.exists():
         _atomic_json(inventory_path, {"format_version": 1, "packages": []})
@@ -261,12 +266,18 @@ def export_package(root: Path, package_id: str, output: Path):
 def write_lock(root: Path):
     root = init_vault(root)
     packages = sorted(inventory(root)["packages"], key=lambda x: (x["id"], x["version"]))
-    path = root / "locks" / "agent-vault.lock.json"
+    locks_dir = root / "locks"
+    if locks_dir.is_symlink() or not locks_dir.is_dir():
+        raise VaultError("Lock directory is missing or unsafe")
+    path = locks_dir / "agent-vault.lock.json"
     _atomic_json(path, {"format_version": 1, "packages": packages})
     return path
 
 def check_lock(root: Path):
-    path = root / "locks" / "agent-vault.lock.json"
+    locks_dir = root / "locks"
+    if locks_dir.is_symlink() or not locks_dir.is_dir():
+        raise VaultError("Lock directory is missing or unsafe")
+    path = locks_dir / "agent-vault.lock.json"
     if path.is_symlink() or not path.is_file():
         raise VaultError("Lock file is missing or is not a regular file")
     try:
