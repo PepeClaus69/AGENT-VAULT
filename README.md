@@ -110,3 +110,14 @@ CI runs on Ubuntu and Windows with Python 3.10–3.13. Each matrix job runs the 
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+
+---
+
+## Historical account closeout
+
+**Status:** This repository is preserved as a historical source project. The PepeClaus identity was a secondary holiday-alt / holiday-gauntlet campaign identity and is retired as the active creator identity. The creator's primary public identity is [HuffmanMainNode](https://github.com/HuffmanMainNode). This fork is part of a documentation-only transition proposal; it is not a declaration that this repository has been transferred, renamed, archived, or placed under ongoing maintenance.
+
+Repository-specific state at closeout: the README documents v0.1.0 as a local-first package manager for declarative agent skills. It validates manifests and payload hashes but does not execute, activate, import, or interpret skill instructions; hashes do not authenticate publishers or prove safety. The repository documents Ubuntu and Windows CI, with macOS intentionally excluded.
+
+The original PepeClaus roadmap was not fully published as planned. The current independent movement is [GateSmashers](https://github.com/HuffmanMainNode/GateSmashers); it is not represented as a direct code successor to this repository. No direct successor is designated for this repository by this notice. The original source repository remains at its existing URL unless its owner separately approves a transfer or rename. This README does not create a Git transport redirect.
